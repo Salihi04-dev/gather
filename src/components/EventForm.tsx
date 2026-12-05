@@ -76,7 +76,7 @@ export function EventForm({
   const [message, setMessage] = useState("")
   const [submitting, setSubmitting] = useState(false)
 
-  function update(field: keyof FormValues, value: string | boolean) {
+  function update(field: keyof FormValues, value: string) {
     setValues((current) => ({ ...current, [field]: value }))
   }
 
@@ -239,7 +239,7 @@ export function EventForm({
         <input
           type="checkbox"
           checked={values.is_private}
-          onChange={(event) => update("is_private", event.target.checked)}
+          onChange={(event) => setValues((current) => ({ ...current, is_private: event.target.checked }))}
           className="mt-0.5 h-4 w-4 rounded border-input"
         />
         <span>
