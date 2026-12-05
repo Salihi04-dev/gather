@@ -640,7 +640,7 @@ app.post("/api/organizer/events/:id/invite", async (c) => {
   if (id === null) return c.json({ message: "Private event not found." }, 404)
   const token = await issueEventInvite(c.env.DB, id, c.get("organizer").id)
   if (!token) return c.json({ message: "Private event not found." }, 404)
-  const inviteUrl = new URL(`/invite?token=${token}`, c.req.url).toString()
+  const inviteUrl = `${new URL("/invite", c.req.url).toString()}#token=${token}`
   return c.json({ inviteUrl })
 })
 
