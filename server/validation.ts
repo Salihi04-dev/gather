@@ -41,6 +41,12 @@ export const eventSchema = z.object({
     .max(10000, "Capacity must be 10,000 or fewer."),
 })
 
+export const guestImportSchema = z.object({
+  emails: z.array(emailField).min(1, "Paste at least one email address.").max(500, "Import up to 500 email addresses at a time."),
+})
+
+export const privateVerifySchema = z.object({ email: emailField })
+
 export const registrationSchema = z.object({
   name: z
     .string({ error: "Enter your name." })
