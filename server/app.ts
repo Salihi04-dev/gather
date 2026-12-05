@@ -18,6 +18,7 @@ import {
   deleteEvent,
   findEvent,
   findEventForOrganizer,
+  findPrivateEvent,
   listAttendees,
   listEvents,
   listEventsForOrganizer,
@@ -26,6 +27,7 @@ import {
   updateEvent,
   type UpdateEventResult,
 } from "./events"
+import { addEventGuests, findGuestInviteEvent, issueEventInvite, listEventGuests, registerGuestForPrivateEvent, removeEventGuest } from "./private-events"
 import { createMailbox, LAB_MAIL_DOMAIN, readMailbox, sendMail } from "./mail"
 import {
   createOrganizer,
@@ -59,6 +61,7 @@ import {
   registrationSchema,
   resetPasswordSchema,
   signupSchema,
+  guestImportSchema,
 } from "./validation"
 
 const app = new Hono<AppEnv>()
