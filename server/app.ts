@@ -62,6 +62,7 @@ import {
   resetPasswordSchema,
   signupSchema,
   guestImportSchema,
+  privateVerifySchema,
 } from "./validation"
 
 const app = new Hono<AppEnv>()
@@ -225,10 +226,22 @@ app.post("/api/events/:id/registrations", async (c) => {
 
 const privateInviteMessage = "This invitation is invalid or your email is not on the guest list."
 
-app.post("/api/private/:token/verify", async (c) => {
-  const blocked = await guard(c, "private-invite", 10, 10 * 60 * 1000)
+async function privateInviteGuard(c: Context<AppEnv>): Promise<Response | null> {
+  const result = await consumeRateLimit(
+    c.env.DB,
+    `private-invite:${clientIp(c)}`,
+    10,
+    10 * 60 * 1000,
+  )
+  if (result.allowed) return null
+  c.header("Retry-After", String(result.retryAfterSeconds))
+  return c.json({ message: "Too many attempts. Please wait a few minutes and try again." }, 429)
+}
+
+app.post("/api/private/verify", async (c) => {
+  const blocked = await privateInviteGuard(c)
   if (blocked) return blocked
-  const token = c.req.param("token")
+  const token = c.req.header("x-event-invite") ?? ""
   if (!/^[a-f0-9]{64}$/.test(token)) {
     return c.json({ message: privateInviteMessage }, 404)
   }
@@ -241,10 +254,10 @@ app.post("/api/private/:token/verify", async (c) => {
   return c.json({ event })
 })
 
-app.post("/api/private/:token/registrations", async (c) => {
-  const blocked = await guard(c, "private-registration", 10, 10 * 60 * 1000)
+app.post("/api/private/registrations", async (c) => {
+  const blocked = await privateInviteGuard(c)
   if (blocked) return blocked
-  const token = c.req.param("token")
+  const token = c.req.header("x-event-invite") ?? ""
   if (!/^[a-f0-9]{64}$/.test(token)) {
     return c.json({ message: privateInviteMessage }, 404)
   }
@@ -624,7 +637,7 @@ app.post("/api/organizer/events/:id/invite", async (c) => {
   if (id === null) return c.json({ message: "Private event not found." }, 404)
   const token = await issueEventInvite(c.env.DB, id, c.get("organizer").id)
   if (!token) return c.json({ message: "Private event not found." }, 404)
-  const inviteUrl = new URL(`/invite/${token}`, c.req.url).toString()
+  const inviteUrl = new URL(`/invite?token=${token}`, c.req.url).toString()
   return c.json({ inviteUrl })
 })
 
