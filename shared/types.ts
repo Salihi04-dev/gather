@@ -38,6 +38,7 @@ export interface Event {
   location: string
   category: string
   capacity: number
+  is_private: boolean
   created_at: string
   organizer_name: string
   organizer_email: string
@@ -86,6 +87,7 @@ export interface EventInput {
   location: string
   category: string
   capacity: number
+  is_private: boolean
 }
 
 export interface SignupInput {
