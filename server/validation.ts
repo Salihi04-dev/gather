@@ -33,6 +33,7 @@ export const eventSchema = z.object({
     .min(2, "Location must be at least 2 characters.")
     .max(160, "Location must be 160 characters or fewer."),
   category: z.enum(EVENT_CATEGORIES, { error: "Choose a category." }),
+  is_private: z.boolean().default(false),
   capacity: z.coerce
     .number({ error: "Enter a capacity." })
     .int("Capacity must be a whole number.")
