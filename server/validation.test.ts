@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { eventSchema, parseBody, participantSchema, registrationSchema } from "./validation"
+import { eventSchema, guestImportSchema, parseBody, participantSchema, registrationSchema } from "./validation"
 
 const validEvent = {
   title: "Design Systems Meetup",
@@ -16,6 +16,13 @@ describe("eventSchema", () => {
     const result = eventSchema.safeParse(validEvent)
     expect(result.success).toBe(true)
     if (result.success) expect(result.data.capacity).toBe(40)
+  })
+
+  it("defaults to a public event unless private is explicitly selected", () => {
+    const result = eventSchema.safeParse(validEvent)
+    expect(result.success && result.data.is_private).toBe(false)
+    const privateResult = eventSchema.safeParse({ ...validEvent, is_private: true })
+    expect(privateResult.success && privateResult.data.is_private).toBe(true)
   })
 
   it("rejects an unknown category", () => {
@@ -66,5 +73,18 @@ describe("parseBody", () => {
       expect(result.fields.name).toBeTruthy()
       expect(result.fields.email).toBeTruthy()
     }
+  })
+})
+
+describe("guestImportSchema", () => {
+  it("normalizes and validates imported email addresses", () => {
+    const result = guestImportSchema.safeParse({ emails: ["  FIRST@Example.com ", "second@example.com"] })
+    expect(result.success).toBe(true)
+    if (result.success) expect(result.data.emails).toEqual(["first@example.com", "second@example.com"])
+  })
+
+  it("rejects invalid addresses and oversized imports", () => {
+    expect(guestImportSchema.safeParse({ emails: ["not-an-email"] }).success).toBe(false)
+    expect(guestImportSchema.safeParse({ emails: Array.from({ length: 501 }, (_, i) => `person${i}@example.com`) }).success).toBe(false)
   })
 })
