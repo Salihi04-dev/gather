@@ -239,6 +239,7 @@ async function privateInviteGuard(c: Context<AppEnv>): Promise<Response | null> 
 }
 
 app.post("/api/private/verify", async (c) => {
+  c.header("Cache-Control", "no-store")
   const blocked = await privateInviteGuard(c)
   if (blocked) return blocked
   const token = c.req.header("x-event-invite") ?? ""
@@ -255,6 +256,7 @@ app.post("/api/private/verify", async (c) => {
 })
 
 app.post("/api/private/registrations", async (c) => {
+  c.header("Cache-Control", "no-store")
   const blocked = await privateInviteGuard(c)
   if (blocked) return blocked
   const token = c.req.header("x-event-invite") ?? ""
@@ -633,6 +635,7 @@ app.delete("/api/organizer/events/:id/guests/:guestId", async (c) => {
 })
 
 app.post("/api/organizer/events/:id/invite", async (c) => {
+  c.header("Cache-Control", "no-store")
   const id = parseId(c.req.param("id"))
   if (id === null) return c.json({ message: "Private event not found." }, 404)
   const token = await issueEventInvite(c.env.DB, id, c.get("organizer").id)
