@@ -14,6 +14,7 @@ import { useEffect, useState } from "react"
 import { Navigate, useNavigate } from "react-router-dom"
 
 import { AttendeesDialog } from "@/components/AttendeesDialog"
+import { GuestListDialog } from "@/components/GuestListDialog"
 import { DateBlock } from "@/components/DateBlock"
 import { EventForm } from "@/components/EventForm"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -59,6 +60,8 @@ export function OrganizerPage() {
 
   const [attendeesOpen, setAttendeesOpen] = useState(false)
   const [attendeesEvent, setAttendeesEvent] = useState<Event | null>(null)
+  const [guestsOpen, setGuestsOpen] = useState(false)
+  const [guestsEvent, setGuestsEvent] = useState<Event | null>(null)
 
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<Event | null>(null)
@@ -107,6 +110,8 @@ export function OrganizerPage() {
     setEditing(event)
     setFormOpen(true)
   }
+
+  function openGuests(event: Event) { setGuestsEvent(event); setGuestsOpen(true) }
 
   function openAttendees(event: Event) {
     setAttendeesEvent(event)
@@ -248,6 +253,7 @@ export function OrganizerPage() {
                       </h2>
                       <Badge variant="muted">{event.category}</Badge>
                       {event.isPast && <Badge variant="muted">Past</Badge>}
+                      {event.is_private && <Badge variant="secondary">Private</Badge>}
                       {!event.isPast && event.seatsRemaining <= 0 && (
                         <Badge variant="destructive">Full</Badge>
                       )}
@@ -275,6 +281,7 @@ export function OrganizerPage() {
                 </div>
 
                 <div className="flex shrink-0 items-center gap-1 self-end sm:self-auto">
+                  {event.is_private && <Button variant="outline" size="sm" onClick={() => openGuests(event)}><Users className="h-4 w-4" />Guests</Button>}
                   <Button
                     variant="ghost"
                     size="sm"
@@ -400,6 +407,8 @@ export function OrganizerPage() {
           />
         </DialogContent>
       </Dialog>
+
+      <GuestListDialog event={guestsEvent} open={guestsOpen} onOpenChange={setGuestsOpen} />
 
       <AttendeesDialog
         event={attendeesEvent}
