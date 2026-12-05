@@ -30,6 +30,7 @@ interface FormValues {
   location: string
   category: EventCategory
   capacity: string
+  is_private: boolean
 }
 
 const emptyValues: FormValues = {
@@ -39,6 +40,7 @@ const emptyValues: FormValues = {
   location: "",
   category: "Community",
   capacity: "20",
+  is_private: false,
 }
 
 function initialValues(event?: Event | null): FormValues {
@@ -50,6 +52,7 @@ function initialValues(event?: Event | null): FormValues {
     location: event.location,
     category: event.category as EventCategory,
     capacity: String(event.capacity),
+    is_private: event.is_private,
   }
 }
 
@@ -73,7 +76,7 @@ export function EventForm({
   const [message, setMessage] = useState("")
   const [submitting, setSubmitting] = useState(false)
 
-  function update(field: keyof FormValues, value: string) {
+  function update(field: keyof FormValues, value: string | boolean) {
     setValues((current) => ({ ...current, [field]: value }))
   }
 
@@ -122,6 +125,7 @@ export function EventForm({
         location: values.location.trim(),
         category: values.category,
         capacity,
+        is_private: values.is_private,
       })
     } catch (cause) {
       if (cause instanceof ApiError) {
@@ -230,6 +234,21 @@ export function EventForm({
           <AlertDescription>{message}</AlertDescription>
         </Alert>
       )}
+
+      <label className="flex items-start gap-3 rounded-lg border p-3 text-sm">
+        <input
+          type="checkbox"
+          checked={values.is_private}
+          onChange={(event) => update("is_private", event.target.checked)}
+          className="mt-0.5 h-4 w-4 rounded border-input"
+        />
+        <span>
+          <span className="block font-medium">Private event</span>
+          <span className="mt-0.5 block text-xs text-muted-foreground">
+            Hide this event from the public calendar. Only people on your guest list can register using your invite link.
+          </span>
+        </span>
+      </label>
 
       <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
         <Button type="button" variant="ghost" onClick={onCancel} disabled={submitting}>
