@@ -90,14 +90,26 @@ export async function registerGuestForPrivateEvent(
   )
   if (!allowed) return "not_allowed"
 
+  const existing = await first<{ id: number }>(
+    db,
+    "SELECT id FROM registrations WHERE event_id = ? AND lower(email) = ?",
+    eventId,
+    normalizedEmail,
+  )
+  if (existing) return "already_registered"
+
   try {
     const result = await run(
       db,
       `INSERT INTO registrations (event_id, name, email)
        SELECT ?, ?, ?
         WHERE EXISTS (
-          SELECT 1 FROM events
-           WHERE id = ? AND is_private = 1 AND date >= ?
+          SELECT 1
+            FROM events e
+            JOIN event_invites i ON i.event_id = e.id
+            JOIN event_guests g ON g.event_id = e.id
+           WHERE e.id = ? AND e.is_private = 1 AND e.date >= ?
+             AND i.token_hash = ? AND g.email = ?
         )
           AND (SELECT COUNT(*) FROM registrations WHERE event_id = ?)
               < (SELECT capacity FROM events WHERE id = ?)`,
@@ -106,6 +118,8 @@ export async function registerGuestForPrivateEvent(
       normalizedEmail,
       eventId,
       new Date().toISOString(),
+      tokenHash,
+      normalizedEmail,
       eventId,
       eventId,
     )
@@ -136,12 +150,14 @@ export async function addEventGuests(
   eventId: number,
   emails: string[],
 ): Promise<void> {
-  const statements = emails.map((email) =>
-    db.prepare(
-      "INSERT INTO event_guests (event_id, email) VALUES (?, ?) ON CONFLICT(event_id, email) DO NOTHING",
-    ).bind(eventId, email),
-  )
-  if (statements.length) await db.batch(statements)
+  for (let offset = 0; offset < emails.length; offset += 100) {
+    const statements = emails.slice(offset, offset + 100).map((email) =>
+      db.prepare(
+        "INSERT INTO event_guests (event_id, email) VALUES (?, ?) ON CONFLICT(event_id, email) DO NOTHING",
+      ).bind(eventId, email),
+    )
+    await db.batch(statements)
+  }
 }
 
 export async function listEventGuests(
