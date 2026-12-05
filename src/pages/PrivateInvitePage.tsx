@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -9,8 +9,11 @@ import type { Event } from "@/lib/types"
 import { formatFullDate, seatsLabel } from "@/lib/format"
 
 export function PrivateInvitePage() {
-  const [searchParams] = useSearchParams()
-  const token = searchParams.get("token") ?? ""
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [token] = useState(() => searchParams.get("token") ?? "")
+  useEffect(() => {
+    if (searchParams.has("token")) setSearchParams({}, { replace: true })
+  }, [searchParams, setSearchParams])
   const [email, setEmail] = useState("")
   const [name, setName] = useState("")
   const [event, setEvent] = useState<Event | null>(null)
