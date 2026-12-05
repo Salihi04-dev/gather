@@ -188,15 +188,16 @@ export const api = {
     ),
 
   privateInviteVerify: (token: string, email: string) =>
-    request<{ event: Event }>(`/api/private/${token}/verify`, {
+    request<{ event: Event }>("/api/private/verify", {
       method: "POST",
+      headers: { "X-Event-Invite": token },
       body: JSON.stringify({ email }),
     }),
 
   privateInviteRegister: (token: string, input: { name: string; email: string }) =>
     request<{ registered: boolean; alreadyRegistered: boolean; message: string; seatsRemaining: number }>(
-      `/api/private/${token}/registrations`,
-      { method: "POST", body: JSON.stringify(input) },
+      "/api/private/registrations",
+      { method: "POST", headers: { "X-Event-Invite": token }, body: JSON.stringify(input) },
     ),
 
   eventGuests: (id: number) =>
