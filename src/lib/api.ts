@@ -187,6 +187,40 @@ export const api = {
       { method: "DELETE" },
     ),
 
+  privateInviteVerify: (token: string, email: string) =>
+    request<{ event: Event }>(`/api/private/${token}/verify`, {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    }),
+
+  privateInviteRegister: (token: string, input: { name: string; email: string }) =>
+    request<{ registered: boolean; alreadyRegistered: boolean; message: string; seatsRemaining: number }>(
+      `/api/private/${token}/registrations`,
+      { method: "POST", body: JSON.stringify(input) },
+    ),
+
+  eventGuests: (id: number) =>
+    request<{ guests: Array<{ id: number; email: string; admitted: boolean; created_at: string }>; invited: number; admitted: number; remaining: number }>(
+      `/api/organizer/events/${id}/guests`,
+    ),
+
+  addEventGuests: (id: number, emails: string[]) =>
+    request<{ guests: Array<{ id: number; email: string; admitted: boolean; created_at: string }>; invited: number; admitted: number; remaining: number }>(
+      `/api/organizer/events/${id}/guests`,
+      { method: "POST", body: JSON.stringify({ emails }) },
+    ),
+
+  removeEventGuest: (id: number, guestId: number) =>
+    request<{ guests: Array<{ id: number; email: string; admitted: boolean; created_at: string }>; invited: number; admitted: number; remaining: number }>(
+      `/api/organizer/events/${id}/guests/${guestId}`,
+      { method: "DELETE" },
+    ),
+
+  createEventInvite: (id: number) =>
+    request<{ inviteUrl: string }>(`/api/organizer/events/${id}/invite`, {
+      method: "POST",
+    }),
+
   attendees: (id: number) =>
     request<{ event: Event; attendees: Attendee[] }>(
       `/api/organizer/events/${id}/attendees`,
