@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { Copy, Trash2, Users } from "lucide-react"
+import { Copy, Trash2 } from "lucide-react"
 
 import { api, ApiError } from "@/lib/api"
 import { Button } from "@/components/ui/button"
