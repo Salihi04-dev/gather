@@ -24,6 +24,7 @@ interface EventRow {
   category: string
   capacity: number
   created_at: string
+  is_private: number
 }
 
 type EventRowWithCount = EventRow & {
@@ -75,6 +76,7 @@ function orderBy(options: ListEventsOptions): string {
 function toEvent(row: EventRowWithCount): Event {
   return {
     ...row,
+    is_private: Boolean(row.is_private),
     seatsRemaining: Math.max(0, row.capacity - row.registered),
     isPast: Date.parse(row.date) < Date.now(),
   }
@@ -86,10 +88,10 @@ export async function listEvents(
 ): Promise<Event[]> {
   const order = orderBy(options)
   const rows = options.includePast
-    ? await all<EventRowWithCount>(db, `${selectWithCount} ${order}`)
+    ? await all<EventRowWithCount>(db, `${selectWithCount} WHERE e.is_private = 0 ${order}`)
     : await all<EventRowWithCount>(
         db,
-        `${selectWithCount} WHERE e.date >= ? ${order}`,
+        `${selectWithCount} WHERE e.is_private = 0 AND e.date >= ? ${order}`,
         new Date().toISOString(),
       )
   return rows.map(toEvent)
@@ -113,9 +115,17 @@ export async function findEvent(
 ): Promise<Event | null> {
   const row = await first<EventRowWithCount>(
     db,
-    `${selectWithCount} WHERE e.id = ?`,
+    `${selectWithCount} WHERE e.id = ? AND e.is_private = 0`,
     id,
   )
+  return row ? toEvent(row) : null
+}
+
+export async function findPrivateEvent(
+  db: D1Database,
+  id: number,
+): Promise<Event | null> {
+  const row = await first<EventRowWithCount>(db, `${selectWithCount} WHERE e.id = ? AND e.is_private = 1`, id)
   return row ? toEvent(row) : null
 }
 
@@ -141,8 +151,8 @@ export async function createEvent(
   const result = await run(
     db,
     `INSERT INTO events
-       (organizer_id, title, description, date, location, category, capacity)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+       (organizer_id, title, description, date, location, category, capacity, is_private)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     organizerId,
     input.title,
     input.description,
@@ -150,8 +160,9 @@ export async function createEvent(
     input.location,
     input.category,
     input.capacity,
+    input.is_private ? 1 : 0,
   )
-  const event = await findEvent(db, Number(result.meta.last_row_id))
+  const event = await findEventForOrganizer(db, Number(result.meta.last_row_id), organizerId)
   if (!event) throw new Error("Event was inserted but could not be read back.")
   return event
 }
@@ -184,7 +195,7 @@ export async function updateEvent(
   await run(
     db,
     `UPDATE events
-        SET title = ?, description = ?, date = ?, location = ?, category = ?, capacity = ?
+        SET title = ?, description = ?, date = ?, location = ?, category = ?, capacity = ?, is_private = ?
       WHERE id = ? AND organizer_id = ?`,
     input.title,
     input.description,
@@ -192,6 +203,7 @@ export async function updateEvent(
     input.location,
     input.category,
     input.capacity,
+    input.is_private ? 1 : 0,
     id,
     organizerId,
   )
@@ -265,7 +277,7 @@ export async function registerForEvent(
       `INSERT INTO registrations (event_id, name, email)
        SELECT ?, ?, ?
         WHERE EXISTS (
-                SELECT 1 FROM events WHERE id = ? AND date >= ?
+                SELECT 1 FROM events WHERE id = ? AND is_private = 0 AND date >= ?
               )
           AND (
                 SELECT COUNT(*) FROM registrations WHERE event_id = ?
