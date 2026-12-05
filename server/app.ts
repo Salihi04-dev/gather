@@ -198,6 +198,9 @@ app.post("/api/events/:id/registrations", async (c) => {
     return c.json({ message: parsed.message, fields: parsed.fields }, 400)
   }
 
+  const publicEvent = await findEvent(c.env.DB, id)
+  if (!publicEvent) return c.json({ message: "Event not found." }, 404)
+
   const result = await registerForEvent(
     c.env.DB,
     id,
@@ -217,6 +220,51 @@ app.post("/api/events/:id/registrations", async (c) => {
     },
     result.alreadyRegistered ? 200 : 201,
   )
+})
+
+
+const privateInviteMessage = "This invitation is invalid or your email is not on the guest list."
+
+app.post("/api/private/:token/verify", async (c) => {
+  const blocked = await guard(c, "private-invite", 10, 10 * 60 * 1000)
+  if (blocked) return blocked
+  const token = c.req.param("token")
+  if (!/^[a-f0-9]{64}$/.test(token)) {
+    return c.json({ message: privateInviteMessage }, 404)
+  }
+  const parsed = parseBody(privateVerifySchema, await readJson(c))
+  if (!parsed.ok) return c.json({ message: parsed.message, fields: parsed.fields }, 400)
+  const eventId = await findGuestInviteEvent(c.env.DB, token, parsed.data.email)
+  if (!eventId) return c.json({ message: privateInviteMessage }, 404)
+  const event = await findPrivateEvent(c.env.DB, eventId)
+  if (!event) return c.json({ message: privateInviteMessage }, 404)
+  return c.json({ event })
+})
+
+app.post("/api/private/:token/registrations", async (c) => {
+  const blocked = await guard(c, "private-registration", 10, 10 * 60 * 1000)
+  if (blocked) return blocked
+  const token = c.req.param("token")
+  if (!/^[a-f0-9]{64}$/.test(token)) {
+    return c.json({ message: privateInviteMessage }, 404)
+  }
+  const parsed = parseBody(registrationSchema, await readJson(c))
+  if (!parsed.ok) return c.json({ message: parsed.message, fields: parsed.fields }, 400)
+  const eventId = await findGuestInviteEvent(c.env.DB, token, parsed.data.email)
+  if (!eventId) return c.json({ message: privateInviteMessage }, 404)
+  const result = await registerGuestForPrivateEvent(
+    c.env.DB, eventId, token, parsed.data.name, parsed.data.email,
+  )
+  if (result === "not_allowed") return c.json({ message: privateInviteMessage }, 404)
+  if (result === "event_past") return c.json({ message: "Registration is closed for this event." }, 409)
+  if (result === "full") return c.json({ message: "This event is full." }, 409)
+  const event = await findPrivateEvent(c.env.DB, eventId)
+  return c.json({
+    registered: true,
+    alreadyRegistered: result === "already_registered",
+    message: result === "already_registered" ? "This email is already registered." : "You're registered.",
+    seatsRemaining: event?.seatsRemaining ?? 0,
+  }, result === "already_registered" ? 200 : 201)
 })
 
 app.get("/api/auth/session", async (c) => {
@@ -538,6 +586,46 @@ app.delete("/api/organizer/events/:id", async (c) => {
 
   const deleted = await deleteEvent(c.env.DB, id, c.get("organizer").id)
   return c.json({ deleted: true, alreadyGone: !deleted })
+})
+
+
+app.get("/api/organizer/events/:id/guests", async (c) => {
+  const id = parseId(c.req.param("id"))
+  if (id === null) return c.json({ message: "Event not found." }, 404)
+  const event = await findEventForOrganizer(c.env.DB, id, c.get("organizer").id)
+  if (!event || !event.is_private) return c.json({ message: "Private event not found." }, 404)
+  return c.json(await listEventGuests(c.env.DB, id))
+})
+
+app.post("/api/organizer/events/:id/guests", async (c) => {
+  const id = parseId(c.req.param("id"))
+  if (id === null) return c.json({ message: "Event not found." }, 404)
+  const event = await findEventForOrganizer(c.env.DB, id, c.get("organizer").id)
+  if (!event || !event.is_private) return c.json({ message: "Private event not found." }, 404)
+  const parsed = parseBody(guestImportSchema, await readJson(c))
+  if (!parsed.ok) return c.json({ message: parsed.message, fields: parsed.fields }, 400)
+  await addEventGuests(c.env.DB, id, [...new Set(parsed.data.emails)])
+  return c.json(await listEventGuests(c.env.DB, id), 201)
+})
+
+app.delete("/api/organizer/events/:id/guests/:guestId", async (c) => {
+  const id = parseId(c.req.param("id"))
+  const guestId = parseId(c.req.param("guestId"))
+  if (id === null || guestId === null) return c.json({ message: "Guest not found." }, 404)
+  const event = await findEventForOrganizer(c.env.DB, id, c.get("organizer").id)
+  if (!event || !event.is_private) return c.json({ message: "Guest not found." }, 404)
+  const removed = await removeEventGuest(c.env.DB, id, guestId)
+  if (!removed) return c.json({ message: "Guest not found." }, 404)
+  return c.json(await listEventGuests(c.env.DB, id))
+})
+
+app.post("/api/organizer/events/:id/invite", async (c) => {
+  const id = parseId(c.req.param("id"))
+  if (id === null) return c.json({ message: "Private event not found." }, 404)
+  const token = await issueEventInvite(c.env.DB, id, c.get("organizer").id)
+  if (!token) return c.json({ message: "Private event not found." }, 404)
+  const inviteUrl = new URL(`/invite/${token}`, c.req.url).toString()
+  return c.json({ inviteUrl })
 })
 
 app.get("/api/organizer/events/:id/attendees", async (c) => {
