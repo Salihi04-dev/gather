@@ -11,7 +11,7 @@ import { formatFullDate, seatsLabel } from "@/lib/format"
 export function PrivateInvitePage() {
   const [token] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get("token") ?? "")
   useEffect(() => {
-    if (window.location.hash) window.history.replaceState(null, "", window.location.pathname)
+    if (window.location.hash) window.history.replaceState(window.history.state, "", window.location.pathname)
   }, [])
   const [email, setEmail] = useState("")
   const [name, setName] = useState("")
