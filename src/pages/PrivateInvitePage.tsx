@@ -62,7 +62,7 @@ export function PrivateInvitePage() {
             <form onSubmit={register} className="mt-5 space-y-3">
               <label className="block text-sm font-medium">Your name<Input required minLength={2} maxLength={80} value={name} onChange={e=>setName(e.target.value)} className="mt-1" /></label>
               <label className="block text-sm font-medium">Invited email<Input type="email" required value={email} readOnly className="mt-1" /></label>
-              <Button className="w-full" disabled={busy || event.seatsRemaining <= 0}>{busy ? "Please wait…" : "Register for this event"}</Button>
+              <Button className="w-full" disabled={busy}>{busy ? "Please wait…" : "Register for this event"}</Button>
             </form>
           </>
         ) : (
