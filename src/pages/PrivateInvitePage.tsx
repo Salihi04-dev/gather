@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { Link, useSearchParams } from "react-router-dom"
+import { Link } from "react-router-dom"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -9,11 +9,10 @@ import type { Event } from "@/lib/types"
 import { formatFullDate, seatsLabel } from "@/lib/format"
 
 export function PrivateInvitePage() {
-  const [searchParams, setSearchParams] = useSearchParams()
-  const [token] = useState(() => searchParams.get("token") ?? "")
+  const [token] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get("token") ?? "")
   useEffect(() => {
-    if (searchParams.has("token")) setSearchParams({}, { replace: true })
-  }, [searchParams, setSearchParams])
+    if (window.location.hash) window.history.replaceState(null, "", window.location.pathname)
+  }, [])
   const [email, setEmail] = useState("")
   const [name, setName] = useState("")
   const [event, setEvent] = useState<Event | null>(null)
